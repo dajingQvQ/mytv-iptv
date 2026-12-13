@@ -1,0 +1,35 @@
+name: Update playlist
+
+on:
+  schedule:
+    # 00:30 UTC = 08:30 Beijing, after the upstream sources rebuild
+    - cron: "30 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Merge sources
+        run: python3 merge_iptv.py iptv.m3u
+      - name: Commit if changed
+        run: |
+          if git diff --quiet iptv.m3u; then
+            echo "No changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add iptv.m3u
+          git commit -m "Update playlist $(date -u +%F)"
+          git push
+      - name: Purge jsDelivr cache
+        run: |
+          curl -s "https://purge.jsdelivr.net/gh/${{ github.repository }}@main/iptv.m3u" || true
